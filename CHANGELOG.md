@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.22.2](https://github.com/gravity-ui/nodekit/compare/v2.22.1...v2.22.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **tracing:** use exporter's gRPC credentials for appTracingDisableTLS ([#189](https://github.com/gravity-ui/nodekit/issues/189)) ([7a35922](https://github.com/gravity-ui/nodekit/commit/7a359227de55fa1032f2a0fbf499742f5ef8b7b2))
+
 ## [2.22.1](https://github.com/gravity-ui/nodekit/compare/v2.22.0...v2.22.1) (2026-11-09)
 
 
