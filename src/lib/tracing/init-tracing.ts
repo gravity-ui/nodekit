@@ -1,8 +1,8 @@
-import {credentials} from '@grpc/grpc-js';
 import {DiagLogLevel, diag} from '@opentelemetry/api';
 import {OTLPTraceExporter as OTLPTraceExporterHTTP} from '@opentelemetry/exporter-trace-otlp-http';
 import {OTLPTraceExporter as OTLPTraceExporterProto} from '@opentelemetry/exporter-trace-otlp-proto';
 import {OTLPTraceExporter as OTLPTraceExporterGRPC} from '@opentelemetry/exporter-trace-otlp-grpc';
+import {createInsecureCredentials} from '@opentelemetry/otlp-grpc-exporter-base';
 import {JaegerPropagator} from '@opentelemetry/propagator-jaeger';
 import {NodeSDK, core, resources, tracing} from '@opentelemetry/sdk-node';
 import {ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION} from '@opentelemetry/semantic-conventions';
@@ -47,7 +47,7 @@ export const initTracing = (config: AppConfig, logger: NodeKitLogger) => {
     } else if (appTracingCollectorProtocol === 'gRPC') {
         tracingSpanExporter = new OTLPTraceExporterGRPC({
             url: appTracingCollectorEndpoint,
-            credentials: appTracingDisableTLS ? credentials.createInsecure() : undefined,
+            credentials: appTracingDisableTLS ? createInsecureCredentials() : undefined,
         });
     } else {
         tracingSpanExporter = new OTLPTraceExporterHTTP({

@@ -18,7 +18,7 @@ describe('Test NodeKit Tracing', () => {
         });
     });
 
-    test('tracing w3c  propagation', () => {
+    test('tracing w3c propagation', () => {
         traceIdMock = '4d657700cab8a12bf93b1baea8cf69e3';
         spanIdMock = '4baf8738e7a1c860';
         traceFlagsMock = '01';
@@ -38,7 +38,7 @@ describe('Test NodeKit Tracing', () => {
         expect(metadata[TRACE_KEY]).toBe(`00-${traceIdMock}-${currentSpanId}-${traceFlagsMock}`);
     });
 
-    test('tracing jaeger  propagation', () => {
+    test('tracing jaeger propagation', () => {
         const UBER_TRACE_ID_KEY = 'uber-trace-id';
         traceIdMock = '4bf92f3577b34da6a3ce929d0e0e4736';
         spanIdMock = '00f067aa0ba902b7';
