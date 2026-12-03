@@ -37,6 +37,10 @@ jobs:
   publish:
     needs: release
     runs-on: ubuntu-latest
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,7 +48,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '22.x'
+          node-version: 24
           registry-url: https://registry.npmjs.org
       - name: Check release publication
         id: publication
@@ -99,5 +103,3 @@ jobs:
       - name: Publish version
         if: steps.publication.outputs.publish == 'true'
         run: npm publish --tag latest --access public --registry https://registry.npmjs.org
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GRAVITY_UI_BOT_NPM_TOKEN }}
