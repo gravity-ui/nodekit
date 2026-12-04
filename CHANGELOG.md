@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.22.3](https://github.com/gravity-ui/nodekit/compare/v2.22.2...v2.22.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* configure trusted publishing ([#193](https://github.com/gravity-ui/nodekit/issues/193)) ([e955583](https://github.com/gravity-ui/nodekit/commit/e955583cbad43af02b10fc6fc126bf5bdc810f4e))
+
 ## [2.22.2](https://github.com/gravity-ui/nodekit/compare/v2.22.1...v2.22.2) (2026-12-02)
 
 
