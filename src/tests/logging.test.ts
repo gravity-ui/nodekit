@@ -1,3 +1,6 @@
+import assert from 'node:assert';
+import {INVALID_SPAN_CONTEXT, trace} from '@opentelemetry/api';
+import {initLogger} from '../lib/logging';
 import {NodeKit, NodeKitLogger} from '..';
 import {Dict} from '../types';
 
@@ -51,6 +54,43 @@ test('check base logging system', () => {
             stack: expect.stringContaining('Error: error object'),
         },
     });
+});
+
+test.each(['debug', 'info'] as const)('context debug logging at %s level', (level) => {
+    const destination = {write: jest.fn()};
+    const nodekit = new NodeKit({
+        config: {
+            appLogger: initLogger({appName: 'test', devMode: false, destination, level}),
+            appSensitiveKeys: ['userId'],
+            appTracingEnabled: true,
+        },
+    });
+    const tracer = nodekit.ctx.tracer;
+    assert(tracer);
+    const span = trace.wrapSpanContext(INVALID_SPAN_CONTEXT);
+    const addEvent = jest.spyOn(span, 'addEvent');
+    const startSpan = jest.spyOn(tracer, 'startSpan').mockReturnValueOnce(span);
+    const ctx = nodekit.ctx.create('request', {
+        loggerPostfix: '[test]',
+        loggerExtra: {requestId: 'req-1'},
+    });
+    startSpan.mockRestore();
+    destination.write.mockClear();
+
+    ctx.logDebug('cache hit', {userId: 'sensitive'});
+
+    const fields = {requestId: 'req-1', userId: '[REDACTED]'};
+    expect(addEvent).toHaveBeenCalledWith('cache hit', expect.objectContaining(fields));
+    if (level === 'debug') {
+        expect(JSON.parse(destination.write.mock.calls[0][0])).toMatchObject({
+            ...fields,
+            level: 20,
+            msg: '[request] cache hit [test]',
+        });
+    } else {
+        expect(destination.write).not.toHaveBeenCalled();
+    }
+    ctx.end();
 });
 
 test('check logging with extra data', () => {

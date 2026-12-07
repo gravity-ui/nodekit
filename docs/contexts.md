@@ -51,12 +51,16 @@ Each way have it's own upsides and downsides so choose what suits you more. But 
 
 ## Logging
 
-Context provides two logging functions:
+Context provides the following logging methods:
 
 - `log(message: string, extra?: Dict)`
+- `logDebug(message: string, extra?: Dict)`
+- `logWarn(message: string, error?: AppError|Error|unknown, extra?: Dict)`
 - `logError(message: string, error?: AppError|Error|unknown, extra?: Dict)`
 
 `log()` logs passed string as INFO-level logline and attaches optional data from `extra` argument.
+
+`logDebug()` writes at DEBUG with the same context fields and sensitive-key redaction as `log()`. Both methods add an event to the context span when one exists, even if the logger filters out the log line.
 
 `logError()` logs data at ERROR-level and attaches some additional information from provided error instance:
 
