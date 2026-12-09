@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.23.0](https://github.com/gravity-ui/nodekit/compare/v2.22.3...v2.23.0) (2026-12-09)
+
+
+### Features
+
+* **context:** add request-scoped debug logging ([#196](https://github.com/gravity-ui/nodekit/issues/196)) ([204926a](https://github.com/gravity-ui/nodekit/commit/204926a00e4644054c871e134af4409232caa927))
+
 ## [2.22.3](https://github.com/gravity-ui/nodekit/compare/v2.22.2...v2.22.3) (2026-12-03)
 
 
