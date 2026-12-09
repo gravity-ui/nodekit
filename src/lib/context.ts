@@ -407,10 +407,17 @@ export class AppContext {
             this.logger.warn(this.prepareLogMessage('Context already ended'));
         }
 
-        const preparedExtra = this.prepareExtra(extra);
+        const recordEvent = level === 'info' || this.logger.isLevelEnabled?.('debug');
+        if (recordEvent === false) {
+            return;
+        }
 
+        const preparedExtra = this.prepareExtra(extra);
         this.logger[level](preparedExtra, this.prepareLogMessage(message));
-        this.span?.addEvent(message, this.createAttributes({...preparedExtra}));
+
+        if (recordEvent) {
+            this.span?.addEvent(message, this.createAttributes({...preparedExtra}));
+        }
     }
 
     private prepareLogMessage(message: string) {

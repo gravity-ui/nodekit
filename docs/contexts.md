@@ -60,7 +60,7 @@ Context provides the following logging methods:
 
 `log()` logs passed string as INFO-level logline and attaches optional data from `extra` argument.
 
-`logDebug()` writes at DEBUG with the same context fields and sensitive-key redaction as `log()`. Both methods add an event to the context span when one exists, even if the logger filters out the log line.
+`logDebug()` writes at DEBUG with the same context fields as `log()`. It adds a span event only when the logger reports that DEBUG is enabled. Custom loggers without `isLevelEnabled()` receive the debug call without a span event.
 
 `logError()` logs data at ERROR-level and attaches some additional information from provided error instance:
 

@@ -2,6 +2,8 @@ import pino from 'pino';
 import {Dict} from '../types';
 
 export interface NodeKitLogger {
+    isLevelEnabled?(level: LoggingLevel): boolean;
+
     info(message: string): void;
     info(extra: Dict | undefined, message: string): void;
 
@@ -24,6 +26,11 @@ export class PinoLogger implements NodeKitLogger {
     constructor(logger: pino.Logger) {
         this.logger = logger;
     }
+
+    isLevelEnabled(level: LoggingLevel) {
+        return this.logger.isLevelEnabled(level);
+    }
+
     info(message: string): void;
     info(extra: Dict | undefined, message: string): void;
     info(msgOrExtra: string | Dict | undefined, message?: string): void {
