@@ -188,14 +188,11 @@ export class AppContext {
     }
 
     log(message: string, extra?: Dict) {
-        if (this.isEnded()) {
-            this.logger.warn(this.prepareLogMessage('Context already ended'));
-        }
+        this.logMessage('info', message, extra);
+    }
 
-        const preparedExtra = this.prepareExtra(extra);
-
-        this.logger.info(preparedExtra, this.prepareLogMessage(message));
-        this.span?.addEvent(message, this.createAttributes({...preparedExtra}));
+    logDebug(message: string, extra?: Dict) {
+        this.logMessage('debug', message, extra);
     }
 
     logError(message: string, error?: AppError | Error | unknown, extra?: Dict) {
@@ -403,6 +400,24 @@ export class AppContext {
 
     private isTracingEnabled(_tracer?: api.Tracer): _tracer is api.Tracer {
         return this.config.appTracingEnabled === true;
+    }
+
+    private logMessage(level: 'info' | 'debug', message: string, extra?: Dict) {
+        if (this.isEnded()) {
+            this.logger.warn(this.prepareLogMessage('Context already ended'));
+        }
+
+        const recordEvent = level === 'info' || this.logger.isLevelEnabled?.('debug');
+        if (recordEvent === false) {
+            return;
+        }
+
+        const preparedExtra = this.prepareExtra(extra);
+        this.logger[level](preparedExtra, this.prepareLogMessage(message));
+
+        if (recordEvent) {
+            this.span?.addEvent(message, this.createAttributes({...preparedExtra}));
+        }
     }
 
     private prepareLogMessage(message: string) {

@@ -1,3 +1,6 @@
+import assert from 'node:assert';
+import {TraceFlags, trace} from '@opentelemetry/api';
+import {initLogger} from '../lib/logging';
 import {NodeKit, NodeKitLogger} from '..';
 import {Dict} from '../types';
 
@@ -51,6 +54,62 @@ test('check base logging system', () => {
             stack: expect.stringContaining('Error: error object'),
         },
     });
+});
+
+test.each(['debug', 'info', 'custom'] as const)('context debug logging with %s logger', (level) => {
+    const destination = {write: jest.fn()};
+    const debugLog = jest.fn();
+    const logger =
+        level === 'custom'
+            ? {
+                  info: jest.fn(),
+                  warn: jest.fn(),
+                  error: jest.fn(),
+                  trace: jest.fn(),
+                  debug: debugLog,
+              }
+            : initLogger({appName: 'test', devMode: false, destination, level});
+    const nodekit = new NodeKit({
+        config: {
+            appLogger: logger,
+            appSensitiveKeys: ['userId'],
+            appTracingEnabled: true,
+        },
+    });
+    const tracer = nodekit.ctx.tracer;
+    assert(tracer);
+    const traceId = '1234567890abcdef1234567890abcdef';
+    const spanId = '1234567890abcdef';
+    const span = trace.wrapSpanContext({traceId, spanId, traceFlags: TraceFlags.SAMPLED});
+    const addEvent = jest.spyOn(span, 'addEvent');
+    const startSpan = jest.spyOn(tracer, 'startSpan').mockReturnValueOnce(span);
+    const ctx = nodekit.ctx.create('request', {
+        loggerPostfix: '[test]',
+        loggerExtra: {requestId: 'req-1'},
+    });
+    startSpan.mockRestore();
+    destination.write.mockClear();
+
+    ctx.logDebug('cache hit', {userId: 'sensitive'});
+
+    const fields = {requestId: 'req-1', userId: '[REDACTED]', traceId, spanId};
+    if (level === 'debug') {
+        expect(addEvent).toHaveBeenCalledTimes(1);
+        expect(addEvent).toHaveBeenCalledWith('cache hit', expect.objectContaining(fields));
+        expect(destination.write).toHaveBeenCalledTimes(1);
+        expect(JSON.parse(destination.write.mock.calls[0][0])).toMatchObject({
+            ...fields,
+            level: 20,
+            msg: '[request] cache hit [test]',
+        });
+    } else {
+        expect(destination.write).not.toHaveBeenCalled();
+        expect(addEvent).not.toHaveBeenCalled();
+    }
+    if (level === 'custom') {
+        expect(debugLog).toHaveBeenCalledWith(fields, '[request] cache hit [test]');
+    }
+    ctx.end();
 });
 
 test('check logging with extra data', () => {
