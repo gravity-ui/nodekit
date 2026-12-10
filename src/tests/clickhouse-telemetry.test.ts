@@ -20,7 +20,7 @@ test('preserves zero and sends SQL NULL for unavailable numeric telemetry', () =
                     metrics: {count: {type: 'number', nullable: true}},
                     events: {
                         time: {type: 'timestamp', nullable: true},
-                        label: {type: 'string', nullable: true},
+                        constructor: {type: 'string' as const, nullable: true},
                         legacyTime: 'timestamp',
                     },
                 },
@@ -41,8 +41,8 @@ test('preserves zero and sends SQL NULL for unavailable numeric telemetry', () =
             ctx.stats('metrics', data);
         }
         ctx.stats('events', {});
-        ctx.stats('events', {time: 0, label: ''});
-        ctx.stats('events', {time: '2500', label: 'ready'});
+        ctx.stats('events', {time: 0, constructor: ''});
+        ctx.stats('events', {time: '2500', constructor: 'ready'});
         ctx.stats({requestTime: undefined});
         jest.advanceTimersByTime(100);
         expect(post).toHaveBeenCalledWith(
@@ -52,7 +52,7 @@ test('preserves zero and sends SQL NULL for unavailable numeric telemetry', () =
         );
         expect(post).toHaveBeenCalledWith(
             expect.any(String),
-            "INSERT INTO telemetry.events (time,label,legacyTime) Values (NULL,NULL,0),(0,'',0),(2,'ready',0)",
+            "INSERT INTO telemetry.events (time,constructor,legacyTime) Values (NULL,NULL,0),(0,'',0),(2,'ready',0)",
             expect.any(Object),
         );
     } finally {

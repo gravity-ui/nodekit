@@ -78,7 +78,7 @@ export function prepareClickhouseClient(ctx: Pick<AppContext, 'config' | 'log' |
         function prepareInsertValues(data: TelemetryData) {
             const values = columns
                 .map(({name: columnName, type, nullable}) => {
-                    const value = data[columnName];
+                    const value = Object.hasOwn(data, columnName) ? data[columnName] : undefined;
 
                     if (nullable && (value === null || value === undefined)) {
                         return 'NULL';
