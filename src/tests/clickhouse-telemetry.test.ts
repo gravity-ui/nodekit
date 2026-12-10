@@ -65,3 +65,21 @@ test('preserves zero and sends SQL NULL for unavailable numeric telemetry', () =
         jest.useRealTimers();
     }
 });
+
+test.each([null, undefined, 'unknown', {type: 'unknown'}, {type: 'number', nullable: 'yes'}])(
+    'reports the table and column for invalid descriptor %p at initialization',
+    (descriptor) => {
+        expect(
+            () =>
+                new NodeKit({
+                    config: {
+                        appTelemetryChAuth: 'user:password',
+                        appTelemetryChHost: 'localhost',
+                        appTelemetryChDatabase: 'telemetry',
+                        // @ts-expect-error JavaScript callers can supply invalid column descriptors.
+                        appTelemetryChTables: {events: {count: descriptor}},
+                    },
+                }),
+        ).toThrow("invalid column descriptor for 'events.count'");
+    },
+);

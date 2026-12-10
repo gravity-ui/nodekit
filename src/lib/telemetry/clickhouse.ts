@@ -60,25 +60,34 @@ export function prepareClickhouseClient(ctx: Pick<AppContext, 'config' | 'log' |
     const httpsAgent = new https.Agent({keepAlive: true});
     const axiosInstance = axios.create({httpsAgent});
 
-    function prepareInsertValues(table: TelemetryClickhouseTableDescription, data: TelemetryData) {
-        const columns = Object.keys(table);
+    function prepareTable(tableName: string, table: TelemetryClickhouseTableDescription) {
+        const columns = Object.entries(table).map(([name, descriptor]) => {
+            const type = typeof descriptor === 'string' ? descriptor : descriptor?.type;
+            const nullable = typeof descriptor === 'object' ? descriptor?.nullable : undefined;
+            if (
+                (type !== 'number' && type !== 'timestamp' && type !== 'string') ||
+                (nullable !== undefined && typeof nullable !== 'boolean')
+            ) {
+                throw new Error(
+                    `NodeKit Telemetry: invalid column descriptor for '${tableName}.${name}'`,
+                );
+            }
+            return {name, type, nullable};
+        });
 
-        const values = columns
-            .map((columnName) => {
-                const column = table[columnName];
-                const type = typeof column === 'string' ? column : column.type;
-                const nullable = typeof column === 'object' && column.nullable;
-                const value = data[columnName];
+        function prepareInsertValues(data: TelemetryData) {
+            const values = columns
+                .map(({name: columnName, type, nullable}) => {
+                    const value = data[columnName];
 
-                if (nullable && (value === null || value === undefined)) {
-                    return 'NULL';
-                }
+                    if (nullable && (value === null || value === undefined)) {
+                        return 'NULL';
+                    }
 
-                if (type === 'string') {
-                    return value ? `'${escape(String(value))}'` : "''";
-                }
+                    if (type === 'string') {
+                        return value ? `'${escape(String(value))}'` : "''";
+                    }
 
-                if (type === 'number' || type === 'timestamp') {
                     const number = parseFloat(String(value));
                     if (nullable && !Number.isFinite(number)) {
                         return 'NULL';
@@ -87,28 +96,18 @@ export function prepareClickhouseClient(ctx: Pick<AppContext, 'config' | 'log' |
                         return '0';
                     }
                     return String(type === 'timestamp' ? Math.floor(number / 1000) : number);
-                }
+                })
+                .join(',');
 
-                return 'incorrect';
-            })
-            .join(',');
-
-        return `(${values})`;
-    }
-
-    function sendBatchToClickhouseTable(tableName: string) {
-        const table = tables && tables[tableName];
-        if (!table) {
-            throw new Error(`NodeKit Telemetry: unknown table name '${tableName}'`);
+            return `(${values})`;
         }
-        const tableColumns = Object.keys(table);
+
+        const tableColumns = columns.map(({name}) => name).join(',');
 
         return function sendBatchToClickhouse(batch: TelemetryData[]) {
-            const insertValues = batch.map((line) => prepareInsertValues(table, line)).join(',');
+            const insertValues = batch.map(prepareInsertValues).join(',');
 
-            const query = `INSERT INTO ${dbName}.${tableName} (${tableColumns.join(
-                ',',
-            )}) Values ${insertValues}`;
+            const query = `INSERT INTO ${dbName}.${tableName} (${tableColumns}) Values ${insertValues}`;
 
             if (process.env.APP_DEBUG_TELEMETRY_CH) {
                 ctx.log('[debug] NodeKit Telemetry: query prepared', {query});
@@ -125,9 +124,13 @@ export function prepareClickhouseClient(ctx: Pick<AppContext, 'config' | 'log' |
     }
 
     const queues: {[name: string]: {push: Function}} = {};
-    Object.keys(tables as object).forEach((tableName: string) => {
+    const senders = Object.entries(tables).map(([tableName, table]) => ({
+        tableName,
+        send: prepareTable(tableName, table),
+    }));
+    senders.forEach(({tableName, send}) => {
         queues[tableName] = prepareBatchedQueue({
-            fn: sendBatchToClickhouseTable(tableName),
+            fn: send,
             logError: (message: string, error?: AxiosError, extra?: Dict) => {
                 if (error?.config?.params?.password) {
                     error.config.params.password = '[REDACTED]';
