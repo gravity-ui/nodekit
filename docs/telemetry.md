@@ -84,7 +84,8 @@ also `timestamp` and `host` are added automatically for this table, but for cust
 ### `appTelemetryChTables` explanation (custom tables)
 
 ```ts
-appTelemetryChTables?: Record<tableName, Record<fieldName, 'number' | 'nullableNumber' | 'string' | 'timestamp'>>;
+type ColumnType = 'number' | 'string' | 'timestamp';
+type Column = ColumnType | {type: ColumnType; nullable?: boolean};
 ```
 
 The field is used to construct `INSERT`-queries to described tables with following rules:
@@ -92,7 +93,8 @@ The field is used to construct `INSERT`-queries to described tables with followi
 - `string` values are escaped and enclosed in single quotes. A missing field produces `''`.
 - `number` values are parsed with `parseFloat`. A missing field or a `NaN` result produces `0`.
 - `timestamp` values are parsed like numbers and converted from milliseconds to whole seconds with `Math.floor(ms / 1000)`. A missing field produces `0`.
-- `nullableNumber` uses the same numeric parsing as `number`, including for numeric strings. Finite results are written as numeric literals. Missing fields and all other values produce SQL `NULL`.
+
+Set `nullable: true` on a column to write SQL `NULL` for missing fields, explicit `null` and `undefined`. Nullable numbers and timestamps use the same numeric parsing as their shorthand forms, including for numeric strings. Non-finite results produce SQL `NULL`. Zero and the empty string remain valid values for numeric and string columns respectively.
 
 Use a `Nullable(T)` column in ClickHouse to store SQL `NULL`. With `input_format_null_as_default=1`, ClickHouse can replace `NULL` in a non-nullable column with its default value (for example, zero for a plain `UInt32`).
 
@@ -104,7 +106,7 @@ const config: AppConfig = {
   appTelemetryChTables: {
     requests: { // `requests` table
         url: 'string',
-        latency: 'number',
+        latency: {type: 'number', nullable: true},
         status: 'number',
         timestamp: 'number',
     },

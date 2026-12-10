@@ -65,33 +65,31 @@ export function prepareClickhouseClient(ctx: Pick<AppContext, 'config' | 'log' |
 
         const values = columns
             .map((columnName) => {
-                const columnType = table[columnName];
-                if (columnType === 'nullableNumber') {
-                    const value = parseFloat(String(data[columnName]));
-                    return Number.isFinite(value) ? String(value) : 'NULL';
-                } else if (columnType === 'number') {
-                    const numberData = parseFloat(data[columnName] as string);
-                    if (isNaN(numberData)) {
-                        return 0;
-                    } else {
-                        return `${numberData}`;
-                    }
-                } else if (columnType === 'timestamp') {
-                    const numberData = parseFloat(data[columnName] as string);
-                    if (isNaN(numberData)) {
-                        return 0;
-                    } else {
-                        return `${Math.floor(numberData / 1000)}`;
-                    }
-                } else if (columnType === 'string') {
-                    if (data[columnName]) {
-                        return `'${escape(String(data[columnName]))}'`;
-                    } else {
-                        return "''";
-                    }
-                } else {
-                    return 'incorrect';
+                const column = table[columnName];
+                const type = typeof column === 'string' ? column : column.type;
+                const nullable = typeof column === 'object' && column.nullable;
+                const value = data[columnName];
+
+                if (nullable && (value === null || value === undefined)) {
+                    return 'NULL';
                 }
+
+                if (type === 'string') {
+                    return value ? `'${escape(String(value))}'` : "''";
+                }
+
+                if (type === 'number' || type === 'timestamp') {
+                    const number = parseFloat(String(value));
+                    if (nullable && !Number.isFinite(number)) {
+                        return 'NULL';
+                    }
+                    if (Number.isNaN(number)) {
+                        return '0';
+                    }
+                    return String(type === 'timestamp' ? Math.floor(number / 1000) : number);
+                }
+
+                return 'incorrect';
             })
             .join(',');
 

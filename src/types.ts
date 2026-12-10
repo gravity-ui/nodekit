@@ -137,7 +137,9 @@ export interface ShutdownHandler {
 }
 export type TelemetryData = Record<string, string | number | null | undefined>;
 
+type TelemetryColumnType = 'number' | 'string' | 'timestamp';
+
 export interface TelemetryClickhouseTableDescription {
-    [name: string]: 'number' | 'nullableNumber' | 'string' | 'timestamp';
+    [name: string]: TelemetryColumnType | {type: TelemetryColumnType; nullable?: boolean};
 }
 export {SpanKind} from '@opentelemetry/api';

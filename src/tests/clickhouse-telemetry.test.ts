@@ -16,7 +16,14 @@ test('preserves zero and sends SQL NULL for unavailable numeric telemetry', () =
                 appTelemetryChHost: 'localhost',
                 appTelemetryChDatabase: 'telemetry',
                 appTelemetryChSendInterval: 100,
-                appTelemetryChTables: {metrics: {count: 'nullableNumber'}},
+                appTelemetryChTables: {
+                    metrics: {count: {type: 'number', nullable: true}},
+                    events: {
+                        time: {type: 'timestamp', nullable: true},
+                        label: {type: 'string', nullable: true},
+                        legacyTime: 'timestamp',
+                    },
+                },
             },
         });
         for (const data of [
@@ -33,11 +40,19 @@ test('preserves zero and sends SQL NULL for unavailable numeric telemetry', () =
         ]) {
             ctx.stats('metrics', data);
         }
+        ctx.stats('events', {});
+        ctx.stats('events', {time: 0, label: ''});
+        ctx.stats('events', {time: '2500', label: 'ready'});
         ctx.stats({requestTime: undefined});
         jest.advanceTimersByTime(100);
         expect(post).toHaveBeenCalledWith(
             expect.any(String),
             'INSERT INTO telemetry.metrics (count) Values (7),(0),(NULL),(NULL),(NULL),(NULL),(NULL),(7),(NULL),(NULL)',
+            expect.any(Object),
+        );
+        expect(post).toHaveBeenCalledWith(
+            expect.any(String),
+            "INSERT INTO telemetry.events (time,label,legacyTime) Values (NULL,NULL,0),(0,'',0),(2,'ready',0)",
             expect.any(Object),
         );
     } finally {
