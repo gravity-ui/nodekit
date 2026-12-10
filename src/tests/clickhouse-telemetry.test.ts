@@ -28,6 +28,8 @@ test('preserves zero and sends SQL NULL for unavailable numeric telemetry', () =
             {count: NaN},
             {count: Infinity},
             {count: '7'},
+            {count: ''},
+            {count: ' '},
         ]) {
             ctx.stats('metrics', data);
         }
@@ -35,7 +37,7 @@ test('preserves zero and sends SQL NULL for unavailable numeric telemetry', () =
         jest.advanceTimersByTime(100);
         expect(post).toHaveBeenCalledWith(
             expect.any(String),
-            'INSERT INTO telemetry.metrics (count) Values (7),(0),(NULL),(NULL),(NULL),(NULL),(NULL),(NULL)',
+            'INSERT INTO telemetry.metrics (count) Values (7),(0),(NULL),(NULL),(NULL),(NULL),(NULL),(7),(NULL),(NULL)',
             expect.any(Object),
         );
     } finally {

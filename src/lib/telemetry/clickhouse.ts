@@ -67,7 +67,7 @@ export function prepareClickhouseClient(ctx: Pick<AppContext, 'config' | 'log' |
             .map((columnName) => {
                 const columnType = table[columnName];
                 if (columnType === 'nullableNumber') {
-                    const value = data[columnName];
+                    const value = parseFloat(String(data[columnName]));
                     return Number.isFinite(value) ? String(value) : 'NULL';
                 } else if (columnType === 'number') {
                     const numberData = parseFloat(data[columnName] as string);
