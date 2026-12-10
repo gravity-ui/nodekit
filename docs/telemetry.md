@@ -81,10 +81,10 @@ also `timestamp` and `host` are added automatically for this table, but for cust
 
 `requestTime` - time duration of some operation in ms, in case your operation is wrapped by a context it is good idea to use `ctx.getTime()` for the value, but in other cases you need to calculate `requestTime` by self.
 
-### `appTelemetryChTable` explanation (custom tables)
+### `appTelemetryChTables` explanation (custom tables)
 
 ```ts
-appTelemetryChTable?: Record<tableName, Record<fieldName, 'number' | 'string' | 'timestamp'>>;
+appTelemetryChTables?: Record<tableName, Record<fieldName, 'number' | 'nullableNumber' | 'string' | 'timestamp'>>;
 ```
 
 The field is used to construct `INSERT`-queries to described tables with following rules:
@@ -92,7 +92,7 @@ The field is used to construct `INSERT`-queries to described tables with followi
 - `string`-values are escaped and wrapped with quotas,
 - `nubmer`-values are parsed with `parseFload` call and validated with `isNaN`
 - `timestamp`-values are parsed as `nubmer`-values and converted to seconds `Math.floor(ms / 1000)`
-- missing fieldNames will not be sent
+- `nullableNumber` writes finite JavaScript numbers, including zero, as numeric literals. Missing fields and all other values produce SQL `NULL`. Use a nullable numeric column in ClickHouse.
 
 ##### Example of custom table:
 

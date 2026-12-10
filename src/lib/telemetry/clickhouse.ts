@@ -17,7 +17,7 @@ function escape(input = '') {
 }
 
 interface InsertData {
-    [name: string]: number | string;
+    [name: string]: number | string | null | undefined;
 }
 
 const DEFAULT_TABLE_NAME = 'apiRequests';
@@ -70,7 +70,10 @@ export function prepareClickhouseClient(ctx: Pick<AppContext, 'config' | 'log' |
         const values = columns
             .map((columnName) => {
                 const columnType = table[columnName];
-                if (columnType === 'number') {
+                if (columnType === 'nullableNumber') {
+                    const value = data[columnName];
+                    return Number.isFinite(value) ? String(value) : 'NULL';
+                } else if (columnType === 'number') {
                     const numberData = parseFloat(data[columnName] as string);
                     if (isNaN(numberData)) {
                         return 0;
@@ -86,7 +89,7 @@ export function prepareClickhouseClient(ctx: Pick<AppContext, 'config' | 'log' |
                     }
                 } else if (columnType === 'string') {
                     if (data[columnName]) {
-                        return `'${escape(data[columnName].toString())}'`;
+                        return `'${escape(String(data[columnName]))}'`;
                     } else {
                         return "''";
                     }

@@ -109,7 +109,7 @@ export interface AppConfig {
     appTelemetryChPort?: string;
     appTelemetryChAuth?: string;
     appTelemetryChDatabase?: string;
-    appTelemetryChTables?: {[name: string]: {[name: string]: 'number' | 'string' | 'timestamp'}};
+    appTelemetryChTables?: Record<string, TelemetryClickhouseTableDescription>;
     appTelemetryChSendInterval?: number;
     appTelemetryChBatchSize?: number;
     appTelemetryChBacklogSize?: number;
@@ -136,6 +136,6 @@ export interface ShutdownHandler {
     (signal: 'SIGTERM' | 'SIGINT'): Promise<unknown> | void;
 }
 export interface TelemetryClickhouseTableDescription {
-    [name: string]: 'number' | 'string' | 'timestamp';
+    [name: string]: 'number' | 'nullableNumber' | 'string' | 'timestamp';
 }
 export {SpanKind} from '@opentelemetry/api';
