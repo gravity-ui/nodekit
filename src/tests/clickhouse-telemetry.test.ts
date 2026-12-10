@@ -2,6 +2,20 @@ import axios from 'axios';
 
 import {NodeKit} from '..';
 
+const clickhouseConfig = {
+    appTelemetryChAuth: 'user:password',
+    appTelemetryChHost: 'localhost',
+    appTelemetryChDatabase: 'telemetry',
+    appTelemetryChSendInterval: 100,
+};
+
+function mockClickhousePost() {
+    const instance = axios.create();
+    const post = jest.spyOn(instance, 'post').mockResolvedValue({});
+    jest.spyOn(axios, 'create').mockReturnValue(instance);
+    return post;
+}
+
 beforeEach(() => {
     jest.useFakeTimers();
     jest.spyOn(process, 'on');
@@ -18,16 +32,11 @@ afterEach(() => {
 });
 
 test('preserves zero and sends SQL NULL for unavailable numeric telemetry', () => {
-    const instance = axios.create();
-    const post = jest.spyOn(instance, 'post').mockResolvedValue({});
-    jest.spyOn(axios, 'create').mockReturnValue(instance);
+    const post = mockClickhousePost();
 
     const {ctx} = new NodeKit({
         config: {
-            appTelemetryChAuth: 'user:password',
-            appTelemetryChHost: 'localhost',
-            appTelemetryChDatabase: 'telemetry',
-            appTelemetryChSendInterval: 100,
+            ...clickhouseConfig,
             appTelemetryChTables: {
                 metrics: {count: {type: 'number', nullable: true}},
                 events: {
@@ -56,7 +65,7 @@ test('preserves zero and sends SQL NULL for unavailable numeric telemetry', () =
     ctx.stats('events', {time: 0, constructor: ''});
     ctx.stats('events', {time: '2500', constructor: 'ready'});
     ctx.stats({requestTime: undefined});
-    jest.advanceTimersByTime(100);
+    jest.advanceTimersByTime(clickhouseConfig.appTelemetryChSendInterval);
     expect(post).toHaveBeenCalledWith(
         expect.any(String),
         'INSERT INTO telemetry.metrics (count) Values (7),(0),(NULL),(NULL),(NULL),(NULL),(NULL),(7),(NULL),(NULL)',
@@ -73,16 +82,11 @@ test.each([null, undefined, 'unknown', {type: 'unknown'}, {type: 'number', nulla
     'isolates a table with invalid descriptor %p',
     (descriptor) => {
         const destination = {write: jest.fn()};
-        const instance = axios.create();
-        const post = jest.spyOn(instance, 'post').mockResolvedValue({});
-        jest.spyOn(axios, 'create').mockReturnValue(instance);
+        const post = mockClickhousePost();
         const {ctx} = new NodeKit({
             config: {
                 appLoggingDestination: destination,
-                appTelemetryChAuth: 'user:password',
-                appTelemetryChHost: 'localhost',
-                appTelemetryChDatabase: 'telemetry',
-                appTelemetryChSendInterval: 100,
+                ...clickhouseConfig,
                 appTelemetryChTables: {
                     // @ts-expect-error JavaScript callers can supply invalid descriptors.
                     broken: {count: descriptor},
@@ -94,7 +98,7 @@ test.each([null, undefined, 'unknown', {type: 'unknown'}, {type: 'number', nulla
         ctx.stats('broken', {count: 1});
         ctx.stats('broken', {count: 2});
         ctx.stats('healthy', {count: 3});
-        jest.advanceTimersByTime(100);
+        jest.advanceTimersByTime(clickhouseConfig.appTelemetryChSendInterval);
 
         const errors = destination.write.mock.calls
             .map(([line]) => JSON.parse(line))

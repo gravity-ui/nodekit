@@ -123,14 +123,13 @@ export function prepareClickhouseClient(ctx: Pick<AppContext, 'config' | 'log' |
         };
     }
 
-    const queues = new Map<string, ReturnType<typeof prepareBatchedQueue> | null>();
+    const queues = new Map<string, ReturnType<typeof prepareBatchedQueue>>();
     for (const [tableName, table] of Object.entries(tables)) {
         let send;
         try {
             send = prepareTable(tableName, table);
         } catch (error) {
             ctx.logError(`NodeKit Telemetry: disabling ClickHouse table '${tableName}'`, error);
-            queues.set(tableName, null);
             continue;
         }
         queues.set(
@@ -175,11 +174,10 @@ export function prepareClickhouseClient(ctx: Pick<AppContext, 'config' | 'log' |
             ctx.log('nodekit-telemetry-stats', {tableName, data: dataToPush});
         }
 
-        const queue = queues.get(tableName);
-        if (queue === undefined) {
-            ctx.logError(`NodeKit Telemetry: unknown table '${tableName}'`);
+        if (Object.hasOwn(tables, tableName)) {
+            queues.get(tableName)?.push(dataToPush);
         } else {
-            queue?.push(dataToPush);
+            ctx.logError(`NodeKit Telemetry: unknown table '${tableName}'`);
         }
     }
 
