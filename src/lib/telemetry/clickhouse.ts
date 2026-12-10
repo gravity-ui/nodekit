@@ -3,7 +3,7 @@ import os from 'os';
 
 import axios, {AxiosError} from 'axios';
 
-import {Dict, TelemetryClickhouseTableDescription} from '../../types';
+import {Dict, TelemetryClickhouseTableDescription, TelemetryData} from '../../types';
 import type {AppContext} from '../context';
 import {
     DEFAULT_BACKLOG_SIZE,
@@ -14,10 +14,6 @@ import {
 
 function escape(input = '') {
     return input.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-}
-
-interface InsertData {
-    [name: string]: number | string;
 }
 
 const DEFAULT_TABLE_NAME = 'apiRequests';
@@ -64,54 +60,54 @@ export function prepareClickhouseClient(ctx: Pick<AppContext, 'config' | 'log' |
     const httpsAgent = new https.Agent({keepAlive: true});
     const axiosInstance = axios.create({httpsAgent});
 
-    function prepareInsertValues(table: TelemetryClickhouseTableDescription, data: InsertData) {
-        const columns = Object.keys(table);
+    function prepareTable(tableName: string, table: TelemetryClickhouseTableDescription) {
+        const columns = Object.entries(table).map(([name, descriptor]) => {
+            const type = typeof descriptor === 'string' ? descriptor : descriptor?.type;
+            const nullable = typeof descriptor === 'object' ? descriptor?.nullable : undefined;
+            if (
+                (type !== 'number' && type !== 'timestamp' && type !== 'string') ||
+                (nullable !== undefined && typeof nullable !== 'boolean')
+            ) {
+                throw new Error(
+                    `NodeKit Telemetry: invalid column descriptor for '${tableName}.${name}'`,
+                );
+            }
+            return {name, type, nullable};
+        });
 
-        const values = columns
-            .map((columnName) => {
-                const columnType = table[columnName];
-                if (columnType === 'number') {
-                    const numberData = parseFloat(data[columnName] as string);
-                    if (isNaN(numberData)) {
-                        return 0;
-                    } else {
-                        return `${numberData}`;
-                    }
-                } else if (columnType === 'timestamp') {
-                    const numberData = parseFloat(data[columnName] as string);
-                    if (isNaN(numberData)) {
-                        return 0;
-                    } else {
-                        return `${Math.floor(numberData / 1000)}`;
-                    }
-                } else if (columnType === 'string') {
-                    if (data[columnName]) {
-                        return `'${escape(data[columnName].toString())}'`;
-                    } else {
-                        return "''";
-                    }
-                } else {
-                    return 'incorrect';
-                }
-            })
-            .join(',');
+        function prepareInsertValues(data: TelemetryData) {
+            const values = columns
+                .map(({name: columnName, type, nullable}) => {
+                    const value = Object.hasOwn(data, columnName) ? data[columnName] : undefined;
 
-        return `(${values})`;
-    }
+                    if (nullable && (value === null || value === undefined)) {
+                        return 'NULL';
+                    }
 
-    function sendBatchToClickhouseTable(tableName: string) {
-        const table = tables && tables[tableName];
-        if (!table) {
-            throw new Error(`NodeKit Telemetry: unknown table name '${tableName}'`);
+                    if (type === 'string') {
+                        return value ? `'${escape(String(value))}'` : "''";
+                    }
+
+                    const number = parseFloat(String(value));
+                    if (nullable && !Number.isFinite(number)) {
+                        return 'NULL';
+                    }
+                    if (Number.isNaN(number)) {
+                        return '0';
+                    }
+                    return String(type === 'timestamp' ? Math.floor(number / 1000) : number);
+                })
+                .join(',');
+
+            return `(${values})`;
         }
-        const tableColumns = Object.keys(table);
 
-        return function sendBatchToClickhouse(batch: InsertData[]) {
-            const insertValues = batch.map((line) => prepareInsertValues(table, line)).join(',');
+        const tableColumns = columns.map(({name}) => name).join(',');
 
-            const query = `INSERT INTO ${dbName}.${tableName} (${tableColumns.join(
-                ',',
-            )}) Values ${insertValues}`;
+        return function sendBatchToClickhouse(batch: TelemetryData[]) {
+            const insertValues = batch.map(prepareInsertValues).join(',');
+
+            const query = `INSERT INTO ${dbName}.${tableName} (${tableColumns}) Values ${insertValues}`;
 
             if (process.env.APP_DEBUG_TELEMETRY_CH) {
                 ctx.log('[debug] NodeKit Telemetry: query prepared', {query});
@@ -128,9 +124,13 @@ export function prepareClickhouseClient(ctx: Pick<AppContext, 'config' | 'log' |
     }
 
     const queues: {[name: string]: {push: Function}} = {};
-    Object.keys(tables as object).forEach((tableName: string) => {
+    const senders = Object.entries(tables).map(([tableName, table]) => ({
+        tableName,
+        send: prepareTable(tableName, table),
+    }));
+    senders.forEach(({tableName, send}) => {
         queues[tableName] = prepareBatchedQueue({
-            fn: sendBatchToClickhouseTable(tableName),
+            fn: send,
             logError: (message: string, error?: AxiosError, extra?: Dict) => {
                 if (error?.config?.params?.password) {
                     error.config.params.password = '[REDACTED]';

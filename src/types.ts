@@ -109,7 +109,7 @@ export interface AppConfig {
     appTelemetryChPort?: string;
     appTelemetryChAuth?: string;
     appTelemetryChDatabase?: string;
-    appTelemetryChTables?: {[name: string]: {[name: string]: 'number' | 'string' | 'timestamp'}};
+    appTelemetryChTables?: Record<string, TelemetryClickhouseTableDescription>;
     appTelemetryChSendInterval?: number;
     appTelemetryChBatchSize?: number;
     appTelemetryChBacklogSize?: number;
@@ -135,7 +135,11 @@ export type Dict = {[key: string]: unknown};
 export interface ShutdownHandler {
     (signal: 'SIGTERM' | 'SIGINT'): Promise<unknown> | void;
 }
+export type TelemetryData = Record<string, string | number | null | undefined>;
+
+type TelemetryColumnType = 'number' | 'string' | 'timestamp';
+
 export interface TelemetryClickhouseTableDescription {
-    [name: string]: 'number' | 'string' | 'timestamp';
+    [name: string]: TelemetryColumnType | {type: TelemetryColumnType; nullable?: boolean};
 }
 export {SpanKind} from '@opentelemetry/api';

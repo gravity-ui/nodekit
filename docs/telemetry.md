@@ -81,28 +81,32 @@ also `timestamp` and `host` are added automatically for this table, but for cust
 
 `requestTime` - time duration of some operation in ms, in case your operation is wrapped by a context it is good idea to use `ctx.getTime()` for the value, but in other cases you need to calculate `requestTime` by self.
 
-### `appTelemetryChTable` explanation (custom tables)
+### `appTelemetryChTables` explanation (custom tables)
 
 ```ts
-appTelemetryChTable?: Record<tableName, Record<fieldName, 'number' | 'string' | 'timestamp'>>;
+type ColumnType = 'number' | 'string' | 'timestamp';
+type Column = ColumnType | {type: ColumnType; nullable?: boolean};
 ```
 
 The field is used to construct `INSERT`-queries to described tables with following rules:
 
-- `string`-values are escaped and wrapped with quotas,
-- `nubmer`-values are parsed with `parseFload` call and validated with `isNaN`
-- `timestamp`-values are parsed as `nubmer`-values and converted to seconds `Math.floor(ms / 1000)`
-- missing fieldNames will not be sent
+- `string` values are escaped and enclosed in single quotes. A missing field produces `''`.
+- `number` values are parsed with `parseFloat`. A missing field or a `NaN` result produces `0`.
+- `timestamp` values are parsed like numbers and converted from milliseconds to whole seconds with `Math.floor(ms / 1000)`. A missing field produces `0`.
+
+Set `nullable: true` on a column to write SQL `NULL` for missing fields, explicit `null` and `undefined`. Nullable numbers and timestamps use the same numeric parsing as their shorthand forms, including for numeric strings. Non-finite results produce SQL `NULL`. Zero and the empty string remain valid values for numeric and string columns respectively.
+
+Use a `Nullable(T)` column in ClickHouse to store SQL `NULL`. With `input_format_null_as_default=1`, ClickHouse can replace `NULL` in a non-nullable column with its default value (for example, zero for a plain `UInt32`).
 
 ##### Example of custom table:
 
 ```ts
 // Add description of required tables to your config
-cosnt config: AppConfig = {
+const config: AppConfig = {
   appTelemetryChTables: {
     requests: { // `requests` table
         url: 'string',
-        latency: 'number',
+        latency: {type: 'number', nullable: true},
         status: 'number',
         timestamp: 'number',
     },

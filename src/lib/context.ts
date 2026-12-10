@@ -11,7 +11,7 @@ import {
 import {IncomingHttpHeaders} from 'http';
 
 import {NodeKit} from '../nodekit';
-import {AppConfig, AppContextParams, AppDynamicConfig, Dict} from '../types';
+import {AppConfig, AppContextParams, AppDynamicConfig, Dict, TelemetryData} from '../types';
 
 import {api, core, type tracing} from '@opentelemetry/sdk-node';
 import {AppError} from './app-error';
@@ -43,8 +43,8 @@ interface ContextProperties {
 }
 
 export interface AppTelemetrySendStats {
-    (table: string, data: {[name: string]: string | number}): void;
-    (data: {[name: string]: string | number}): void;
+    (table: string, data: TelemetryData): void;
+    (data: TelemetryData): void;
 }
 
 interface ContextParentParams extends Pick<
