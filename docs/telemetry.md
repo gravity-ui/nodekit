@@ -92,7 +92,9 @@ The field is used to construct `INSERT`-queries to described tables with followi
 - `string` values are escaped and enclosed in single quotes. A missing field produces `''`.
 - `number` values are parsed with `parseFloat`. A missing field or a `NaN` result produces `0`.
 - `timestamp` values are parsed like numbers and converted from milliseconds to whole seconds with `Math.floor(ms / 1000)`. A missing field produces `0`.
-- `nullableNumber` uses the same numeric parsing as `number`, including for numeric strings. Finite results are written as numeric literals. Missing fields and all other values produce SQL `NULL`. Use a nullable numeric column in ClickHouse.
+- `nullableNumber` uses the same numeric parsing as `number`, including for numeric strings. Finite results are written as numeric literals. Missing fields and all other values produce SQL `NULL`.
+
+Use a `Nullable(T)` column in ClickHouse to store SQL `NULL`. With `input_format_null_as_default=1`, ClickHouse can replace `NULL` in a non-nullable column with its default value (for example, zero for a plain `UInt32`).
 
 ##### Example of custom table:
 
