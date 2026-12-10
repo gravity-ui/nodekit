@@ -3,7 +3,7 @@ import os from 'os';
 
 import axios, {AxiosError} from 'axios';
 
-import {Dict, TelemetryClickhouseTableDescription} from '../../types';
+import {Dict, TelemetryClickhouseTableDescription, TelemetryData} from '../../types';
 import type {AppContext} from '../context';
 import {
     DEFAULT_BACKLOG_SIZE,
@@ -14,10 +14,6 @@ import {
 
 function escape(input = '') {
     return input.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-}
-
-interface InsertData {
-    [name: string]: number | string | null | undefined;
 }
 
 const DEFAULT_TABLE_NAME = 'apiRequests';
@@ -64,7 +60,7 @@ export function prepareClickhouseClient(ctx: Pick<AppContext, 'config' | 'log' |
     const httpsAgent = new https.Agent({keepAlive: true});
     const axiosInstance = axios.create({httpsAgent});
 
-    function prepareInsertValues(table: TelemetryClickhouseTableDescription, data: InsertData) {
+    function prepareInsertValues(table: TelemetryClickhouseTableDescription, data: TelemetryData) {
         const columns = Object.keys(table);
 
         const values = columns
@@ -109,7 +105,7 @@ export function prepareClickhouseClient(ctx: Pick<AppContext, 'config' | 'log' |
         }
         const tableColumns = Object.keys(table);
 
-        return function sendBatchToClickhouse(batch: InsertData[]) {
+        return function sendBatchToClickhouse(batch: TelemetryData[]) {
             const insertValues = batch.map((line) => prepareInsertValues(table, line)).join(',');
 
             const query = `INSERT INTO ${dbName}.${tableName} (${tableColumns.join(

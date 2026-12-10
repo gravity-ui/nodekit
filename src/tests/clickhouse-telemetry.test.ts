@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-import {prepareClickhouseClient} from '../lib/telemetry/clickhouse';
+import {NodeKit} from '..';
 
 test('preserves zero and sends SQL NULL for unavailable numeric telemetry', () => {
     jest.useFakeTimers();
@@ -10,7 +10,7 @@ test('preserves zero and sends SQL NULL for unavailable numeric telemetry', () =
     const listeners = jest.spyOn(process, 'on');
 
     try {
-        const send = prepareClickhouseClient({
+        const {ctx} = new NodeKit({
             config: {
                 appTelemetryChAuth: 'user:password',
                 appTelemetryChHost: 'localhost',
@@ -18,27 +18,29 @@ test('preserves zero and sends SQL NULL for unavailable numeric telemetry', () =
                 appTelemetryChSendInterval: 100,
                 appTelemetryChTables: {metrics: {count: 'nullableNumber'}},
             },
-            log: jest.fn(),
-            logError: jest.fn(),
         });
         for (const data of [
             {count: 7},
             {count: 0},
             {},
             {count: null},
+            {count: undefined},
             {count: NaN},
             {count: Infinity},
             {count: '7'},
         ]) {
-            send('metrics', data);
+            ctx.stats('metrics', data);
         }
+        ctx.stats({requestTime: undefined});
         jest.advanceTimersByTime(100);
-        expect(post.mock.calls[0][1]).toBe(
-            'INSERT INTO telemetry.metrics (count) Values (7),(0),(NULL),(NULL),(NULL),(NULL),(NULL)',
+        expect(post).toHaveBeenCalledWith(
+            expect.any(String),
+            'INSERT INTO telemetry.metrics (count) Values (7),(0),(NULL),(NULL),(NULL),(NULL),(NULL),(NULL)',
+            expect.any(Object),
         );
     } finally {
         for (const [event, listener] of listeners.mock.calls) {
-            if (event === 'SIGTERM') {
+            if (event === 'SIGTERM' || event === 'SIGINT') {
                 process.removeListener(event, listener);
             }
         }

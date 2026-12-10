@@ -135,6 +135,8 @@ export type Dict = {[key: string]: unknown};
 export interface ShutdownHandler {
     (signal: 'SIGTERM' | 'SIGINT'): Promise<unknown> | void;
 }
+export type TelemetryData = Record<string, string | number | null | undefined>;
+
 export interface TelemetryClickhouseTableDescription {
     [name: string]: 'number' | 'nullableNumber' | 'string' | 'timestamp';
 }
