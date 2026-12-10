@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.24.0](https://github.com/gravity-ui/nodekit/compare/v2.23.0...v2.24.0) (2026-12-10)
+
+
+### Features
+
+* **telemetry:** support nullable ClickHouse columns ([#198](https://github.com/gravity-ui/nodekit/issues/198)) ([21b037d](https://github.com/gravity-ui/nodekit/commit/21b037d676c412c9dd1d38fe1a28d004185f295b))
+
 ## [2.23.0](https://github.com/gravity-ui/nodekit/compare/v2.22.3...v2.23.0) (2026-12-09)
 
 
