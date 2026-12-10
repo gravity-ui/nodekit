@@ -89,16 +89,16 @@ appTelemetryChTables?: Record<tableName, Record<fieldName, 'number' | 'nullableN
 
 The field is used to construct `INSERT`-queries to described tables with following rules:
 
-- `string`-values are escaped and wrapped with quotas,
-- `nubmer`-values are parsed with `parseFload` call and validated with `isNaN`
-- `timestamp`-values are parsed as `nubmer`-values and converted to seconds `Math.floor(ms / 1000)`
+- `string` values are escaped and enclosed in single quotes. A missing field produces `''`.
+- `number` values are parsed with `parseFloat`. A missing field or a `NaN` result produces `0`.
+- `timestamp` values are parsed like numbers and converted from milliseconds to whole seconds with `Math.floor(ms / 1000)`. A missing field produces `0`.
 - `nullableNumber` uses the same numeric parsing as `number`, including for numeric strings. Finite results are written as numeric literals. Missing fields and all other values produce SQL `NULL`. Use a nullable numeric column in ClickHouse.
 
 ##### Example of custom table:
 
 ```ts
 // Add description of required tables to your config
-cosnt config: AppConfig = {
+const config: AppConfig = {
   appTelemetryChTables: {
     requests: { // `requests` table
         url: 'string',
