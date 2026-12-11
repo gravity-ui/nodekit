@@ -18,6 +18,8 @@ function escape(input = '') {
 
 const DEFAULT_TABLE_NAME = 'apiRequests';
 
+class InvalidColumnDescriptorError extends Error {}
+
 const DEFAULT_TABLES: Record<string, TelemetryClickhouseTableDescription> = {
     [DEFAULT_TABLE_NAME]: {
         service: 'string',
@@ -61,6 +63,12 @@ export function prepareClickhouseClient(ctx: Pick<AppContext, 'config' | 'log' |
     const axiosInstance = axios.create({httpsAgent});
 
     function prepareTable(tableName: string, table: TelemetryClickhouseTableDescription) {
+        if (table === null || table === undefined) {
+            throw new Error(
+                `NodeKit Telemetry: missing description for ClickHouse table '${tableName}'`,
+            );
+        }
+
         const columns = Object.entries(table).map(([name, descriptor]) => {
             const type = typeof descriptor === 'string' ? descriptor : descriptor?.type;
             const nullable = typeof descriptor === 'object' ? descriptor?.nullable : undefined;
@@ -68,7 +76,7 @@ export function prepareClickhouseClient(ctx: Pick<AppContext, 'config' | 'log' |
                 (type !== 'number' && type !== 'timestamp' && type !== 'string') ||
                 (nullable !== undefined && typeof nullable !== 'boolean')
             ) {
-                throw new Error(
+                throw new InvalidColumnDescriptorError(
                     `NodeKit Telemetry: invalid column descriptor for '${tableName}.${name}'`,
                 );
             }
@@ -123,25 +131,34 @@ export function prepareClickhouseClient(ctx: Pick<AppContext, 'config' | 'log' |
         };
     }
 
-    const queues: {[name: string]: {push: Function}} = {};
-    const senders = Object.entries(tables).map(([tableName, table]) => ({
-        tableName,
-        send: prepareTable(tableName, table),
-    }));
-    senders.forEach(({tableName, send}) => {
-        queues[tableName] = prepareBatchedQueue({
-            fn: send,
-            logError: (message: string, error?: AxiosError, extra?: Dict) => {
-                if (error?.config?.params?.password) {
-                    error.config.params.password = '[REDACTED]';
-                }
-                ctx.logError(message, error, extra);
-            },
-            tickInterval,
-            backlogSize,
-            batchSize,
-        });
-    });
+    const queues = new Map<string, ReturnType<typeof prepareBatchedQueue>>();
+    for (const [tableName, table] of Object.entries(tables)) {
+        let send;
+        try {
+            send = prepareTable(tableName, table);
+        } catch (error) {
+            if (!(error instanceof InvalidColumnDescriptorError)) {
+                throw error;
+            }
+            ctx.logError(`NodeKit Telemetry: disabling ClickHouse table '${tableName}'`, error);
+            continue;
+        }
+        queues.set(
+            tableName,
+            prepareBatchedQueue({
+                fn: send,
+                logError: (message: string, error?: AxiosError, extra?: Dict) => {
+                    if (error?.config?.params?.password) {
+                        error.config.params.password = '[REDACTED]';
+                    }
+                    ctx.logError(message, error, extra);
+                },
+                tickInterval,
+                backlogSize,
+                batchSize,
+            }),
+        );
+    }
 
     function sendStats(inputData: object): void;
     function sendStats(inputTableName: string, inputData: object): void;
@@ -168,8 +185,8 @@ export function prepareClickhouseClient(ctx: Pick<AppContext, 'config' | 'log' |
             ctx.log('nodekit-telemetry-stats', {tableName, data: dataToPush});
         }
 
-        if (queues[tableName]) {
-            queues[tableName].push(dataToPush);
+        if (Object.hasOwn(tables, tableName)) {
+            queues.get(tableName)?.push(dataToPush);
         } else {
             ctx.logError(`NodeKit Telemetry: unknown table '${tableName}'`);
         }

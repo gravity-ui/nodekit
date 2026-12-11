@@ -94,6 +94,8 @@ The field is used to construct `INSERT`-queries to described tables with followi
 - `number` values are parsed with `parseFloat`. A missing field or a `NaN` result produces `0`.
 - `timestamp` values are parsed like numbers and converted from milliseconds to whole seconds with `Math.floor(ms / 1000)`. A missing field produces `0`.
 
+When ClickHouse telemetry is enabled, NodeKit logs an invalid column descriptor once at startup and skips writes to that table. Other tables continue to receive events.
+
 Set `nullable: true` on a column to write SQL `NULL` for missing fields, explicit `null` and `undefined`. Nullable numbers and timestamps use the same numeric parsing as their shorthand forms, including for numeric strings. Non-finite results produce SQL `NULL`. Zero and the empty string remain valid values for numeric and string columns respectively.
 
 Use a `Nullable(T)` column in ClickHouse to store SQL `NULL`. With `input_format_null_as_default=1`, ClickHouse can replace `NULL` in a non-nullable column with its default value (for example, zero for a plain `UInt32`).
