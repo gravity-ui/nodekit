@@ -31,6 +31,41 @@ afterEach(() => {
     jest.useRealTimers();
 });
 
+test.each([null, undefined])('rejects a missing table description %p at startup', (table) => {
+    expect(
+        () =>
+            new NodeKit({
+                config: {
+                    ...clickhouseConfig,
+                    // @ts-expect-error JavaScript callers can supply missing table descriptions.
+                    appTelemetryChTables: {apiRequests: table},
+                },
+            }),
+    ).toThrow("NodeKit Telemetry: missing description for ClickHouse table 'apiRequests'");
+});
+
+test('propagates unexpected errors during table preparation', () => {
+    const error = new TypeError('Unexpected descriptor access failure');
+
+    expect(
+        () =>
+            new NodeKit({
+                config: {
+                    ...clickhouseConfig,
+                    appTelemetryChTables: {
+                        apiRequests: {
+                            count: {
+                                get type(): 'number' {
+                                    throw error;
+                                },
+                            },
+                        },
+                    },
+                },
+            }),
+    ).toThrow(error);
+});
+
 test('preserves zero and sends SQL NULL for unavailable numeric telemetry', () => {
     const post = mockClickhousePost();
 
