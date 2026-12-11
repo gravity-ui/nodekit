@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.24.1](https://github.com/gravity-ui/nodekit/compare/v2.24.0...v2.24.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **telemetry:** isolate invalid ClickHouse table configurations ([#200](https://github.com/gravity-ui/nodekit/issues/200)) ([b328485](https://github.com/gravity-ui/nodekit/commit/b328485978f35a33d6c66e46717de438ec71554a))
+
 ## [2.24.0](https://github.com/gravity-ui/nodekit/compare/v2.23.0...v2.24.0) (2026-12-10)
 
 
